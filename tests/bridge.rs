@@ -23,6 +23,7 @@ use socketioxide::SocketIo;
 use socketioxide::extract::{SocketRef, TryData};
 use socketioxide::handler::ConnectHandler;
 use tokio::sync::oneshot;
+use tower::ServiceExt;
 
 /// The access token of `account-1`.
 const TOKEN: &str = "secret";
@@ -37,7 +38,8 @@ const REFRESH: &str = "refresh-secret";
 #[derive(Clone)]
 struct Account(String);
 
-/// The access tokens of the test application: two valid ones, one refresh.
+/// The access tokens of the test application: two valid ones, one refresh — and the empty token, accepted to prove the
+/// package never presents it.
 struct Tokens;
 
 impl SocketIoBearer for Tokens {
@@ -47,6 +49,7 @@ impl SocketIoBearer for Tokens {
         match access_token {
             TOKEN => Some(Account("account-1".to_string())),
             FRESH => Some(Account("account-2".to_string())),
+            "" => Some(Account("empty".to_string())),
             _ => None,
         }
     }
@@ -594,6 +597,21 @@ async fn guards_rest_with_the_401_of_nest_and_gives_the_handler_the_identity_of_
     assert_eq!(body["user"], json!({ "id": "account-1" }));
 }
 
+/// The request of a message is built in memory and handed to the router (`oneshot`): no HTTP parser trims its headers,
+/// an empty bearer reaches the guard as it is.
+#[tokio::test]
+async fn refuses_an_empty_bearer_without_asking_the_application() {
+    let (api, _) = routes().into_parts();
+    let router: Router = Router::new().nest("/api", api);
+    let request = Request::builder()
+        .uri("/api/items/a")
+        .header("Authorization", "Bearer ")
+        .body(axum::body::Body::empty())
+        .expect("request");
+    let response = router.oneshot(request).await.expect("response");
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
 #[tokio::test]
 async fn refreshes_from_the_cookie_and_says_why_not_otherwise() {
     let (base, _) = start(options()).await;
@@ -606,6 +624,13 @@ async fn refreshes_from_the_cookie_and_says_why_not_otherwise() {
     assert_eq!(
         rest(refresh().header("Cookie", "refreshToken=forged")).await.2,
         json!({ "message": "invalid_refresh", "error": "Unauthorized", "statusCode": 401 })
+    );
+    // The first refreshToken only: empty, there is none — a second one is not looked for.
+    assert_eq!(
+        rest(refresh().header("Cookie", format!("refreshToken=; refreshToken={REFRESH}")))
+            .await
+            .2,
+        json!({ "message": "no_refresh", "error": "Unauthorized", "statusCode": 401 })
     );
     let (status, _, body) = rest(refresh().header("Cookie", format!("theme=dark; refreshToken={REFRESH}"))).await;
     assert_eq!(status, 200);

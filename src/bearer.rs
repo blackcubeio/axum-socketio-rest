@@ -118,13 +118,15 @@ pub fn refresh_cookie(refresh_token: &str, expires_at: i64) -> String {
     cookie.to_string()
 }
 
-/// The guard: the identity of a valid bearer joins the request, the 401 otherwise.
+/// The guard: the identity of a valid bearer joins the request, the 401 otherwise — an empty token is not presented to
+/// the application.
 async fn guard<B: SocketIoBearer>(State(bearer): State<Arc<B>>, mut request: Request, next: Next) -> Response {
     let user = request
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
+        .filter(|token| token.is_empty() == false)
         .and_then(|token| bearer.verify(token));
     match user {
         Some(user) => {
