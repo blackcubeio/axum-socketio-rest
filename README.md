@@ -6,7 +6,8 @@ same axum `Router` — the same middlewares (the guards), the same extractors, t
 same messages, same answers.
 
 Documentation: [docs/](https://github.com/blackcubeio/axum-socketio-rest/blob/main/docs/index.md) for developers,
-[llm-doc/](https://github.com/blackcubeio/axum-socketio-rest/blob/main/llm-doc/index.md) for LLMs.
+[llm-doc/](https://github.com/blackcubeio/axum-socketio-rest/blob/main/llm-doc/index.md) for LLMs — both shipped in the
+crate as well.
 
 ## Installation
 
@@ -133,7 +134,7 @@ axum::serve(listener, router.layer(layer)).await?;
 |---|---|
 | Channel | `<verb>:<path>`: the HTTP method in lowercase, the REST path template without its prefix — `get:/items/:id` |
 | Handshake | `auth: { token }` — the access token, checked by `admit` |
-| Message | an object: the path parameters (`id`) and the rest — the query of a `GET` or a `DELETE`, the body (JSON) otherwise; `__bearerToken` (a refreshed access token) is adopted and taken out |
+| Message | an object: the path parameters (`id`) and the rest — the query of a `GET`, the body (JSON) otherwise; `__bearerToken` (a refreshed access token) is adopted and taken out |
 | Answer | the ack, as an HTTP response: `{ "statusCode": 200, "headers": {}, "body": … }`; the headers a route writes are in `headers` (their names in lowercase), `body` is absent when the response has none |
 
 Two routes on the same channel: the application does not start. A channel nobody declared has no listener —

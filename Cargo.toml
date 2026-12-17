@@ -2,6 +2,7 @@
 name = "axum-socketio-rest"
 version = "1.0.0"
 edition = "2024"
+rust-version = "1.94"
 description = "Blackcube axum bridge: the REST routes declared with SocketRoutes::route served on Socket.IO (socketioxide) through the same axum Router — the same middlewares, the same extractors, the same answers. Port of @blackcube/nestjs-socketio-rest."
 authors = ["Philippe Gaultier <philippe@blackcube.io>"]
 license = "BSD-3-Clause"
@@ -9,7 +10,7 @@ repository = "https://github.com/blackcubeio/axum-socketio-rest"
 readme = "README.md"
 keywords = ["axum", "socketio", "socketioxide", "rest", "websocket"]
 categories = ["web-programming::http-server", "web-programming::websocket", "asynchronous"]
-include = ["src/**", "tests/**", "README.md", "CHANGELOG.md", "LICENSE.md"]
+include = ["src/**", "tests/**", "docs/**", "llm-doc/**", "README.md", "CHANGELOG.md", "LICENSE.md"]
 
 [dependencies]
 axum = "0.8"
@@ -26,7 +27,7 @@ tracing = "0.1"
 futures-util = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 rust_socketio = { version = "0.6", features = ["async"] }
-tokio ={ version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync"] }
 
 [lints.clippy]
 # Signature Blackcube : comparaison explicite (`x == false`), jamais `!x`.

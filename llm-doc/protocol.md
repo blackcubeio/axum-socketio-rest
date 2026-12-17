@@ -6,7 +6,7 @@
 |---|---|
 | Handshake | `auth: { token: <access token> }`; refused by the connect middleware → client `connect_error`, `message` = the `Display` of the middleware's error (socketioxide `ns.rs:147-156`) |
 | Channel | `<verb>:<path>`, verb lowercase, path template without prefix: `get:/items/:id`, `post:/items`, `delete:/items/:id` |
-| Message | one object: path parameters + rest (query of GET/DELETE, body otherwise); optional `__bearerToken` |
+| Message | one object: path parameters + rest (query of GET, body otherwise, DELETE included); optional `__bearerToken` |
 | Ack | one argument: `{ statusCode, headers, body }`; never an error argument |
 
 Measured:

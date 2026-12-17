@@ -43,9 +43,9 @@ impl Verb {
         }
     }
 
-    /// The rest of a message is the query of a `GET` or a `DELETE`, the body otherwise.
+    /// The rest of a message is the query of a `GET`, the body otherwise (a `DELETE` carries a body, as in REST).
     pub(crate) fn carries_query(self) -> bool {
-        self == Verb::Get || self == Verb::Delete
+        self == Verb::Get
     }
 
     fn filter(self) -> MethodFilter {
