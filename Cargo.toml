@@ -6,6 +6,7 @@ rust-version = "1.94"
 description = "Blackcube axum bridge: the REST routes declared with SocketRoutes::route served on Socket.IO (socketioxide) through the same axum Router — the same middlewares, the same extractors, the same answers. Port of @blackcube/nestjs-socketio-rest."
 authors = ["Philippe Gaultier <philippe@blackcube.io>"]
 license = "BSD-3-Clause"
+homepage = "https://github.com/blackcubeio/axum-socketio-rest"
 repository = "https://github.com/blackcubeio/axum-socketio-rest"
 readme = "README.md"
 keywords = ["axum", "socketio", "socketioxide", "rest", "websocket"]
