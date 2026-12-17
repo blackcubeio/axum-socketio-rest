@@ -41,9 +41,14 @@ The requests that carry the cookie are sent with the credentials of the browser 
 | Client | Server |
 |---|---|
 | socket options `auth: (cb) => cb({ token })`, called at each handshake | `admit` |
-| `AuthCodec` puts `Authorization: Bearer` on the context | `bearer_guard`, on HTTP; on the socket the token of the socket |
+| `AuthCodec`, written by the application (the package has none), puts `Authorization: Bearer` on the context | `bearer_guard`, on HTTP; on the socket the token of the socket |
 | `auth.refreshUrl` → `api.refreshToken()`: `POST`, the HTTP transport sends the cookie, reads `body.token` | `POST /auth/refresh` |
 | `AuthReconnectCodec` refreshes a token close to its expiry and puts the new one in `socketExtra.__bearerToken` | the adoption of `__bearerToken` |
 | `AuthReconnectCodec` on a refused refresh: calls `logout` when given, rejects the request | `401 no_refresh` / `invalid_refresh` |
+| `ClearCacheCodec.codec` on the logout request: the cache of the client emptied, success or refusal | `POST /auth/logout` |
+
+The cache of the client reads the `Vary` of an answer, set by the application (never by the bridge), and its pagination
+reads `X-Pagination-*`. A client on another origin sees them only when the HTTP CORS exposes them (`expose_headers` of
+the `CorsLayer`); on the socket, the ack carries the headers the route set.
 
 Both packages hold the literal `__bearerToken` by convention: `SOCKET_BEARER_FIELD` here.
