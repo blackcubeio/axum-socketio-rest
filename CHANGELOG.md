@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-16
+## [1.0.0] - 2026-12-17
 
 Initial release, published as `axum-socketio-rest`.
 
