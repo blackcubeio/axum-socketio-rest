@@ -145,7 +145,7 @@ answering it is the gateway's business (`on_fallback`).
 | Package | |
 |---|---|
 | [`@blackcube/nestjs-socketio-rest`](https://www.npmjs.com/package/@blackcube/nestjs-socketio-rest) ([GitHub](https://github.com/blackcubeio/nestjs-socketio-rest)) | the same bridge for NestJS: same channels, same messages, same answers |
-| [`@blackcube/aurelia-api`](https://www.npmjs.com/package/@blackcube/aurelia-api) | the Aurelia 2 client: its Socket.io transport sends `<verb>:<path>` and reads the ack as an HTTP response; `AuthReconnectCodec` refreshes the token and carries it in `__bearerToken` |
+| [`@blackcube/aurelia-api`](https://www.npmjs.com/package/@blackcube/aurelia-api) ([GitHub](https://github.com/blackcubeio/aurelia-api)) | the Aurelia 2 client: its Socket.io transport sends `<verb>:<path>` and reads the ack as an HTTP response; `AuthReconnectCodec` refreshes the token and carries it in `__bearerToken` |
 
 ## Scripts
 
