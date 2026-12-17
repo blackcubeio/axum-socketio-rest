@@ -62,7 +62,7 @@ axum::serve(listener, router.layer(layer)).await?;
 | the login route | `http` (HTTP only), declared after the `route_layer(bearer_guard(…))`: public |
 | the guard | `route_layer(bearer_guard(…))` after the routes it guards, or `Router::layer` (every route, the refresh and the login included) |
 | `bearer_routes` | merged under the prefix, after the guard |
-| CORS | the HTTP CORS must allow credentials for the cookie (`allow_credentials(true)`, an explicit origin) |
+| CORS | the HTTP CORS must allow credentials for the cookie (`allow_credentials(true)`, an explicit origin), and expose the headers the client reads: `X-Pagination-*`, `Vary` |
 
 ## Build
 
@@ -76,6 +76,8 @@ axum::serve(listener, router.layer(layer)).await?;
 
 - `tests/bridge.rs`: a real axum application nested under `/api`, `bearer_guard` by `route_layer`, the guards of the
   groups, a namespace admitting by `admit`, a real Socket.IO client (`rust_socketio`) and `reqwest`. No mock. On
-  2026-12-17: 24 passed.
+  2026-12-17: 25 passed.
 - The test bearer is asynchronous (`Tokens`: each answer yields to the runtime before it comes); it accepts the empty
   token: the tests prove the crate never presents it.
+- The client side: `@blackcube/aurelia-api` runs its own tests, in Chromium, against an application on this package
+  (`test/server-rust/src/main.rs` there), on both transports.

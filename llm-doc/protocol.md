@@ -38,10 +38,15 @@ Use its codecs; do not write the token handling in the application.
 | Client (`~/Dev/blackcube/aurelia/api/src`) | Server |
 |---|---|
 | socket.io-client option `auth: (cb) => cb({ token })`, called at each handshake (`services/socketio-manager-service.ts:25`) | `admit` |
-| `AuthCodec` puts `Authorization: Bearer` on the context | `bearer_guard` on HTTP; on the socket the token of the socket wins |
-| `api.refreshToken()`: `POST auth.refreshUrl`, reads `body.token` (`services/api-service.ts:121-141`); the HTTP transport sends cookies (`credentials: 'include'`, `services/http-service.ts:27`) | `POST /auth/refresh` |
+| `AuthCodec`, the application's (the package has none), puts `Authorization: Bearer` on the context | `bearer_guard` on HTTP; on the socket the token of the socket wins |
+| `api.refreshToken()`: `POST auth.refreshUrl`, reads `body.token` (`services/api-service.ts:152-176`); the HTTP transport sends cookies (`credentials: 'include'`, `services/http-service.ts:28`) | `POST /auth/refresh` |
 | `AuthReconnectCodec`, after `AuthCodec`: token within `margin` (60 000 ms) of its `exp` → refresh, new bearer on the header and in `socketExtra.__bearerToken` (`codecs/auth-reconnect-codec.ts:57-100`) | adoption of `__bearerToken` |
-| `socketExtra` merged into the socket message, ignored by HTTP (`services/socketio-service.ts:55-60`) | `__bearerToken` read then removed |
+| `socketExtra` merged into the socket message, ignored by HTTP (`services/socketio-service.ts:51-65`) | `__bearerToken` read then removed |
 | refresh refused → `logout` callback of `AuthReconnectCodec`, request rejected | `401 no_refresh` / `invalid_refresh` |
+| `ClearCacheCodec.codec` on the logout request: `ApiService.clearCache()` on its answer, success or refusal (`codecs/clear-cache-codec.ts`) | `POST /auth/logout` |
+
+Response headers the client reads: `Vary` (cache key; the application sets it, never the bridge) and `X-Pagination-*`.
+Cross-origin, list them in the exposed headers of the HTTP CORS (`expose_headers` of the `CorsLayer`); on the socket the
+ack carries the headers the route set.
 
 The literal `__bearerToken` is shared by convention (`BEARER_FIELD` there, `SOCKET_BEARER_FIELD` here).
