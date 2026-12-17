@@ -2,6 +2,7 @@
 //! socket.
 
 use std::convert::Infallible;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::Json;
@@ -27,16 +28,19 @@ pub const REFRESH_COOKIE: &str = "refreshToken";
 ///   - on the socket ([`SocketBearer`] in the options), the token of the handshake is checked and kept
 ///     ([`RestSocketBridge::admit`](crate::RestSocketBridge::admit)), presented as `Authorization: Bearer` on each
 ///     message, and a refreshed one ([`SOCKET_BEARER_FIELD`](crate::SOCKET_BEARER_FIELD)) adopted when valid.
+///
+/// Both functions are awaited: written `async fn`, they can read the accounts of the application in its database; a
+/// check that needs nothing to wait for is an `async fn` without `.await`.
 pub trait SocketIoBearer: Send + Sync + 'static {
     /// The identity a valid access token carries: put on the request (`Extension<User>`) for the handlers, and on the
     /// socket (`socket.extensions`).
     type User: Clone + Send + Sync + 'static;
 
-    /// An access token checked (its signature, its expiry): its identity, `None` when it is not valid.
-    fn verify(&self, access_token: &str) -> Option<Self::User>;
+    /// An access token checked (its signature, its expiry, its account): its identity, `None` when it is not valid.
+    fn verify(&self, access_token: &str) -> impl Future<Output = Option<Self::User>> + Send;
 
     /// A new access token made from the refresh token of the cookie, `None` when it is refused.
-    fn refresh(&self, refresh_token: &str) -> Option<String>;
+    fn refresh(&self, refresh_token: &str) -> impl Future<Output = Option<String>> + Send;
 }
 
 /// The token a socket presents: the one of its handshake, then the last refreshed one it adopted.
@@ -44,7 +48,7 @@ pub trait SocketIoBearer: Send + Sync + 'static {
 pub(crate) struct SocketToken(pub(crate) String);
 
 /// What the bridge does with a token on a socket: checked, kept with its identity; `false` when it is not valid.
-type AdoptToken = Arc<dyn Fn(&SocketRef, &str) -> bool + Send + Sync>;
+type AdoptToken = Arc<dyn Fn(SocketRef, String) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
 
 /// The bearer of the application as the bridge holds it (`SocketIoRestOptions::bearer`): `SocketBearer::new(tokens)`.
 #[derive(Clone)]
@@ -55,20 +59,25 @@ pub struct SocketBearer {
 impl SocketBearer {
     pub fn new<B: SocketIoBearer>(bearer: Arc<B>) -> SocketBearer {
         SocketBearer {
-            adopt: Arc::new(move |socket: &SocketRef, token: &str| match bearer.verify(token) {
-                Some(user) => {
-                    socket.extensions.insert(user);
-                    socket.extensions.insert(SocketToken(token.to_string()));
-                    true
-                }
-                None => false,
+            adopt: Arc::new(move |socket: SocketRef, token: String| {
+                let bearer = bearer.clone();
+                Box::pin(async move {
+                    match bearer.verify(&token).await {
+                        Some(user) => {
+                            socket.extensions.insert(user);
+                            socket.extensions.insert(SocketToken(token));
+                            true
+                        }
+                        None => false,
+                    }
+                })
             }),
         }
     }
 
     /// The token checked and, when valid, kept on the socket with its identity.
-    pub(crate) fn adopt(&self, socket: &SocketRef, token: &str) -> bool {
-        (self.adopt)(socket, token)
+    pub(crate) async fn adopt(&self, socket: &SocketRef, token: &str) -> bool {
+        (self.adopt)(socket.clone(), token.to_string()).await
     }
 }
 
@@ -104,7 +113,7 @@ where
 {
     SocketRoutes::new()
         .http(Verb::Post, "/auth/refresh", move |headers: HeaderMap| async move {
-            refresh(bearer.as_ref(), &headers)
+            refresh(bearer.as_ref(), &headers).await
         })
         .http(Verb::Post, "/auth/logout", logout)
 }
@@ -121,13 +130,17 @@ pub fn refresh_cookie(refresh_token: &str, expires_at: i64) -> String {
 /// The guard: the identity of a valid bearer joins the request, the 401 otherwise — an empty token is not presented to
 /// the application.
 async fn guard<B: SocketIoBearer>(State(bearer): State<Arc<B>>, mut request: Request, next: Next) -> Response {
-    let user = request
+    let token = request
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .filter(|token| token.is_empty() == false)
-        .and_then(|token| bearer.verify(token));
+        .map(str::to_string);
+    let user = match token {
+        Some(token) => bearer.verify(&token).await,
+        None => None,
+    };
     match user {
         Some(user) => {
             request.extensions_mut().insert(user);
@@ -138,9 +151,9 @@ async fn guard<B: SocketIoBearer>(State(bearer): State<Arc<B>>, mut request: Req
 }
 
 /// `POST /auth/refresh`: the new access token, or the 401 that says why not.
-fn refresh<B: SocketIoBearer>(bearer: &B, headers: &HeaderMap) -> Response {
+async fn refresh<B: SocketIoBearer>(bearer: &B, headers: &HeaderMap) -> Response {
     match refresh_token_of(headers) {
-        Some(refresh_token) => match bearer.refresh(&refresh_token) {
+        Some(refresh_token) => match bearer.refresh(&refresh_token).await {
             Some(token) => Json(json!({ "token": token })).into_response(),
             None => unauthorized(Some("invalid_refresh")),
         },

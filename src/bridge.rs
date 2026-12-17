@@ -60,13 +60,13 @@ impl RestSocketBridge {
     /// checked by the application's [`bearer`](SocketIoRestOptions::bearer) and, when valid, kept on the socket with its
     /// identity (`socket.extensions`, `B::User`). `false` — the middleware refuses the socket — when the token is
     /// absent or not valid, and when the application gave no bearer: a token nobody can check admits nobody.
-    pub fn admit(&self, socket: &SocketRef, auth: &Value) -> bool {
+    pub async fn admit(&self, socket: &SocketRef, auth: &Value) -> bool {
         let token = auth
             .get("token")
             .and_then(Value::as_str)
             .filter(|token| token.is_empty() == false);
         match (&self.options.bearer, token) {
-            (Some(bearer), Some(token)) => bearer.adopt(socket, token),
+            (Some(bearer), Some(token)) => bearer.adopt(socket, token).await,
             (None, _) => {
                 tracing::error!("{} : refused — admit without a bearer in the options", socket.id);
                 false
@@ -107,12 +107,12 @@ impl RestSocketBridge {
         socket: &SocketRef,
         mut message: Map<String, Value>,
     ) -> SocketIoRestResponse {
-        // The reserved field of a refreshed token: adopted BEFORE the message is served, so this message already
-        // presents it; kept out of the query and the body, it is not a REST parameter.
+        // The reserved field of a refreshed token: adopted — awaited — BEFORE the message is served, so this message
+        // already presents it; kept out of the query and the body, it is not a REST parameter.
         if let Some(Value::String(token)) = message.remove(SOCKET_BEARER_FIELD)
             && token.is_empty() == false
             && let Some(bearer) = &self.options.bearer
-            && bearer.adopt(socket, &token) == false
+            && bearer.adopt(socket, &token).await == false
         {
             tracing::warn!(
                 "{} : {SOCKET_BEARER_FIELD} refused on {} — current token kept",

@@ -39,13 +39,15 @@ const REFRESH: &str = "refresh-secret";
 struct Account(String);
 
 /// The access tokens of the test application: two valid ones, one refresh — and the empty token, accepted to prove the
-/// package never presents it.
+/// package never presents it. Asynchronous, as an application reading its accounts in a database: each answer yields
+/// to the runtime before it comes.
 struct Tokens;
 
 impl SocketIoBearer for Tokens {
     type User = Account;
 
-    fn verify(&self, access_token: &str) -> Option<Account> {
+    async fn verify(&self, access_token: &str) -> Option<Account> {
+        tokio::task::yield_now().await;
         match access_token {
             TOKEN => Some(Account("account-1".to_string())),
             FRESH => Some(Account("account-2".to_string())),
@@ -54,7 +56,8 @@ impl SocketIoBearer for Tokens {
         }
     }
 
-    fn refresh(&self, refresh_token: &str) -> Option<String> {
+    async fn refresh(&self, refresh_token: &str) -> Option<String> {
+        tokio::task::yield_now().await;
         match refresh_token {
             REFRESH => Some(FRESH.to_string()),
             _ => None,
@@ -151,8 +154,14 @@ async fn owned_get(Path(id): Path<String>, Extension(trail): Extension<Trail>) -
     Json(json!({ "id": id, "trail": trail.0 }))
 }
 
+/// A public route: the identity, when a guard put one on the request — none behind no guard.
+async fn health(account: Option<Extension<Account>>) -> Json<Value> {
+    let user = account.map(|Extension(account)| account.0);
+    Json(json!({ "ok": true, "user": user }))
+}
+
 /// The routes of the application: a group per controller of the Nest test, the guards of the group and of the method,
-/// all behind the bearer guard; the refresh and the logout public.
+/// all behind the bearer guard; the health, the refresh and the logout public — merged after the guard.
 fn routes() -> SocketRoutes {
     let tokens = Arc::new(Tokens);
     let admin = SocketRoutes::new()
@@ -172,6 +181,7 @@ fn routes() -> SocketRoutes {
         .http(Verb::Get, "/hidden", hidden)
         .merge(owned)
         .route_layer(bearer_guard(tokens.clone()))
+        .merge(SocketRoutes::new().route(Verb::Get, "/health", health))
         .merge(bearer_routes(tokens))
 }
 
@@ -205,7 +215,7 @@ async fn start(options: SocketIoRestOptions) -> (String, RestSocketBridge) {
         .with(move |socket: SocketRef, TryData(auth): TryData<Value>| {
             let admission = admission.clone();
             async move {
-                match admission.admit(&socket, &auth.unwrap_or(Value::Null)) {
+                match admission.admit(&socket, &auth.unwrap_or(Value::Null)).await {
                     true => Ok(()),
                     false => Err(Refused),
                 }
@@ -339,6 +349,7 @@ async fn serves_the_declared_routes_each_path_of_a_route_and_not_the_http_ones()
             "delete:/items/:id",
             "get:/cats",
             "get:/dogs",
+            "get:/health",
             "get:/items",
             "get:/items/:id",
             "get:/owned",
@@ -595,6 +606,20 @@ async fn guards_rest_with_the_401_of_nest_and_gives_the_handler_the_identity_of_
     .await;
     assert_eq!(status, 200);
     assert_eq!(body["user"], json!({ "id": "account-1" }));
+}
+
+/// The `@SocketIOBearerPublic()` of Nest: a route merged after the bearer guard is not under it — on REST without a
+/// token, on the socket without the guard running.
+#[tokio::test]
+async fn serves_a_route_merged_after_the_bearer_guard_without_checking_a_token() {
+    let (base, _) = start(options()).await;
+    let (status, _, body) = rest(reqwest::Client::new().get(format!("{base}/api/health"))).await;
+    assert_eq!(status, 200);
+    assert_eq!(body, json!({ "ok": true, "user": null }));
+    let client = connect(&base, TOKEN).await;
+    let answer = ask(&client, "get:/health", json!({})).await.expect("ack");
+    assert_eq!(answer.status_code, 200);
+    assert_eq!(answer.body, Some(json!({ "ok": true, "user": null })));
 }
 
 /// The request of a message is built in memory and handed to the router (`oneshot`): no HTTP parser trims its headers,
