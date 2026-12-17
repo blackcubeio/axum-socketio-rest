@@ -30,7 +30,7 @@ the same way on REST and on the socket, with the refresh and logout routes and t
 - Guards: the layers of the router given to `new` (global), then the outer group's `route_layer`, then the inner group's (`src/routes.rs:142-152`). The message goes through `router.clone().oneshot(request)` (`src/bridge.rs:124`): a layer added after `new(router.clone(), …)` does not run on the socket.
 - Extractors run as on REST, on the request made of the message: a refusal gives the status REST gives.
 - No exception filters in axum: a failure is the answer of the application, or `options.error_of` for a status ≥ 400 (`:133-137`); ≥ 500 logged (`:138-140`).
-- Path parameter: string or number → its text, anything else → `''` (`:155-159`). The rest is the query for GET/DELETE (`:257-271`), the JSON body otherwise (`:199-201`).
+- Path parameter: string or number → its text, anything else → `''` (`:155-159`). The rest is the query for GET (`:257-271`), the JSON body otherwise, DELETE included (`:199-201`).
 - `headers_of` names are lowercased (`:173-180`); the token of the socket replaces an `authorization` given there (`:183-192`).
 - `__bearerToken` is always taken out of the message (`:112`); when valid it is adopted BEFORE the message is served — awaited (`:112-122`); refused, the current token stays.
 - `verify` and `refresh` return `impl Future + Send`, written `async fn`: the crate awaits them (`src/bearer.rs:141`, `:156`, `:65`). `None` is a refusal. The empty token is never given to `verify` (`:138`, `src/bridge.rs:67`, `:113`).

@@ -16,9 +16,9 @@ use crate::routes::{SocketChannels, SocketRoute};
 
 /// THE REST ROUTES ON THE SOCKET — every route declared by `SocketRoutes::route` answers its channel `verb:/path`
 /// THROUGH THE ROUTER OF THE APPLICATION: the message becomes the request REST would have received (its path
-/// parameters taken out and put in its path, under the prefix; the rest the query of a `GET` or a `DELETE`, the body
-/// otherwise; the headers of the socket), the router runs its middlewares (the guards), its extractors and its handler,
-/// and its answer goes back in the ack as `{ statusCode, headers, body }` — a failure as `error_of` says.
+/// parameters taken out and put in its path, under the prefix; the rest the query of a `GET`, the body otherwise, a
+/// `DELETE` included; the headers of the socket), the router runs its middlewares (the guards), its extractors and
+/// its handler, and its answer goes back in the ack as `{ statusCode, headers, body }` — a failure as `error_of` says.
 ///
 /// The channels are bound on each socket by the gateway of the application ([`serve`](RestSocketBridge::serve), at its
 /// connection), ONE listener per channel. A channel nobody declared has no listener: answering it (a 404) is the
@@ -142,8 +142,8 @@ impl RestSocketBridge {
     }
 
     /// The message as REST would have received it: its path parameters taken out (a parameter of the wrong form is an
-    /// empty one) and put in its path, under the prefix; the rest the query of a GET or a DELETE, the body otherwise;
-    /// the headers of the socket, and its token as `Authorization: Bearer`.
+    /// empty one) and put in its path, under the prefix; the rest the query of a GET, the body otherwise (DELETE
+    /// included); the headers of the socket, and its token as `Authorization: Bearer`.
     fn request_of(
         &self,
         route: &SocketRoute,

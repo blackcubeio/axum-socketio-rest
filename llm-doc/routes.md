@@ -30,8 +30,8 @@ namespace). Without an ack the answer is computed and dropped (socketioxide `Ack
 | method | the verb in uppercase |
 | path | `options.prefix` + the path, `:name` replaced by `encode_component(param)` — `encodeURIComponent` (`:274-285`) |
 | params | each `:name` of the path taken out of the message; string or number → string, anything else → `''` |
-| query | the rest of the message for GET and DELETE — string as is, number/boolean/list/object as JSON, `null` left out (`:257-271`) |
-| body | the rest of the message for POST, PUT, PATCH, as JSON, `content-type: application/json` |
+| query | the rest of the message for GET — string as is, number/boolean/list/object as JSON, `null` left out (`:257-271`) |
+| body | the rest of the message for POST, PUT, PATCH, DELETE, as JSON, `content-type: application/json` |
 | headers | `options.headers_of(socket)` with lowercased names, then `authorization: Bearer <token of the socket>` when the socket has one |
 | extensions | free; `bearer_guard` puts the identity there (`Extension<User>`) |
 

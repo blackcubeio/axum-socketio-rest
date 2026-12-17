@@ -138,6 +138,14 @@ async fn delete_item() -> StatusCode {
     StatusCode::NO_CONTENT
 }
 
+async fn untag_item(
+    Path(params): Path<Map<String, Value>>,
+    Query(query): Query<Map<String, Value>>,
+    Json(body): Json<Map<String, Value>>,
+) -> Json<Value> {
+    Json(json!({ "params": params, "body": body, "query": query }))
+}
+
 async fn list_kinds(OriginalUri(uri): OriginalUri) -> Json<Value> {
     Json(json!({ "path": uri.path() }))
 }
@@ -176,6 +184,7 @@ fn routes() -> SocketRoutes {
         .route(Verb::Get, "/items/:id", get_item)
         .route(Verb::Post, "/items", create_item)
         .route(Verb::Delete, "/items/:id", delete_item)
+        .route(Verb::Delete, "/items/:id/tags/:tag", untag_item)
         .route(Verb::Get, "/cats", list_kinds)
         .route(Verb::Get, "/dogs", list_kinds)
         .http(Verb::Get, "/hidden", hidden)
@@ -347,6 +356,7 @@ async fn serves_the_declared_routes_each_path_of_a_route_and_not_the_http_ones()
         channels,
         vec![
             "delete:/items/:id",
+            "delete:/items/:id/tags/:tag",
             "get:/cats",
             "get:/dogs",
             "get:/health",
@@ -434,6 +444,29 @@ async fn answers_the_status_the_route_gives_and_no_body_when_it_has_none() {
         .expect("ack");
     assert_eq!(answer.status_code, 204);
     assert_eq!(answer.body, None);
+}
+
+#[tokio::test]
+async fn carries_the_rest_of_a_delete_as_its_body_as_rest_does() {
+    let (base, _) = start(options()).await;
+    let client = connect(&base, TOKEN).await;
+    let expected = json!({ "params": { "id": "a", "tag": "t" }, "body": { "reason": "x" }, "query": {} });
+    let (_, _, by_rest) = rest(
+        reqwest::Client::new()
+            .delete(format!("{base}/api/items/a/tags/t"))
+            .header("Authorization", format!("Bearer {TOKEN}"))
+            .json(&json!({ "reason": "x" })),
+    )
+    .await;
+    assert_eq!(by_rest, expected);
+    let answer = ask(
+        &client,
+        "delete:/items/:id/tags/:tag",
+        json!({ "id": "a", "tag": "t", "reason": "x" }),
+    )
+    .await
+    .expect("ack");
+    assert_eq!(answer.body, Some(expected));
 }
 
 #[tokio::test]
