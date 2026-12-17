@@ -5,6 +5,9 @@ same axum `Router` — the same middlewares (the guards), the same extractors, t
 [`@blackcube/nestjs-socketio-rest`](https://www.npmjs.com/package/@blackcube/nestjs-socketio-rest): same channels,
 same messages, same answers.
 
+Documentation: [docs/](https://github.com/blackcubeio/axum-socketio-rest/blob/main/docs/index.md) for developers,
+[llm-doc/](https://github.com/blackcubeio/axum-socketio-rest/blob/main/llm-doc/index.md) for LLMs.
+
 ## Installation
 
 ```toml
@@ -52,8 +55,8 @@ struct Tokens { /* the secrets of the application */ }
 impl SocketIoBearer for Tokens {
     type User = AuthUser;   // put on the request (Extension<AuthUser>) and on the socket
 
-    fn verify(&self, access_token: &str) -> Option<AuthUser> { /* signature, expiry */ }
-    fn refresh(&self, refresh_token: &str) -> Option<String> { /* a new access token */ }
+    async fn verify(&self, access_token: &str) -> Option<AuthUser> { /* signature, expiry, account */ }
+    async fn refresh(&self, refresh_token: &str) -> Option<String> { /* a new access token */ }
 }
 
 let tokens = Arc::new(Tokens { /* … */ });
@@ -61,18 +64,20 @@ let routes = SocketRoutes::new()
     .route(Verb::Get, "/items/:id", get_item)
     .route_layer(bearer_guard(tokens.clone()))   // the guard: 401 without a valid bearer
     .merge(bearer_routes(tokens.clone()))        // POST /auth/refresh, POST /auth/logout — public, HTTP only
-    .http(Verb::Post, "/auth/login", login);     // the login stays the application's
+    .http(Verb::Post, "/auth/login", login);     // after the guard: public; the login stays the application's
 ```
 
 | | |
 |---|---|
-| `bearer_guard(tokens)` | the `Authorization: Bearer` of a request checked by `verify`, its identity put on it (`Extension<User>`); otherwise `401 { message: "Unauthorized", statusCode: 401 }` |
+| `verify`, `refresh` | `async fn`, with or without `.await` inside: both are awaited; `None` is a refusal |
+| `bearer_guard(tokens)` | the `Authorization: Bearer` of a request checked by `verify`, its identity put on it (`Extension<User>`); otherwise `401 { message: "Unauthorized", statusCode: 401 }`; it covers the routes declared before its `route_layer` |
+| a route declared after the guard | public: the guard does not run — the `@SocketIOBearerPublic()` of Nest |
 | `POST /auth/refresh` | reads the httpOnly cookie `refreshToken`, answers `{ token }` made by `refresh`; without the cookie `401 no_refresh`, refused `401 invalid_refresh` |
 | `POST /auth/logout` | clears the cookie, answers `{ ok: true }` |
 | `refresh_cookie(refresh_token, expires_at)` | the `Set-Cookie` the login sets: httpOnly, `SameSite=None`, `Secure`, on `/`, expiring with the token |
 
 On the socket, the `bearer` of the options (`SocketBearer::new(tokens)`) checks the token of the handshake
-(`admit`, in the connect middleware of the gateway), presents it as `Authorization: Bearer` on each message, and adopts
+(`admit`, awaited in the connect middleware of the gateway), presents it as `Authorization: Bearer` on each message, and adopts
 the refreshed one a message carries in `__bearerToken` when `verify` accepts it — a long-lived socket follows the
 refresh without reconnecting. A refused one leaves the current token in place.
 
@@ -105,7 +110,7 @@ io.ns(
     .with(move |socket: SocketRef, TryData(auth): TryData<Value>| {
         let admission = admission.clone();
         async move {
-            match admission.admit(&socket, &auth.unwrap_or(Value::Null)) {
+            match admission.admit(&socket, &auth.unwrap_or(Value::Null)).await {
                 true => Ok(()),
                 false => Err(Refused),   // socket.io answers connect_error
             }
