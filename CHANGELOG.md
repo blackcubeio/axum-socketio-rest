@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-31
+
+- README: it opens on what the bridge is for, and states the two modes of a route — the REST request and its
+  Socket.IO channel, the path template (`get:/items/:id`) with the path parameters and the query in the message — and
+  what a call of `@blackcube/aurelia-api` becomes on each transport.
+
 ## [1.0.0] - 2026-12-17
 
 Initial release, published as `axum-socketio-rest`.
