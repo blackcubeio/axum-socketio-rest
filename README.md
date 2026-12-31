@@ -1,5 +1,7 @@
 # axum-socketio-rest
 
+Write a REST route once, serve it on Socket.IO too.
+
 axum bridge: the REST routes declared with `SocketRoutes::route` are served on Socket.IO (socketioxide) through the
 same axum `Router` — the same middlewares (the guards), the same extractors, the same answers. The port of
 [`@blackcube/nestjs-socketio-rest`](https://www.npmjs.com/package/@blackcube/nestjs-socketio-rest): same channels,
@@ -8,6 +10,27 @@ same messages, same answers.
 Documentation: [docs/](https://github.com/blackcubeio/axum-socketio-rest/blob/main/docs/index.md) for developers,
 [llm-doc/](https://github.com/blackcubeio/axum-socketio-rest/blob/main/llm-doc/index.md) for LLMs — both shipped in the
 crate as well.
+
+## One route, two modes
+
+| | REST | Socket.IO |
+|---|---|---|
+| Request | `GET /api/items/12` | `emit('get:/items/:id', { id: 12 }, ack)` |
+| With a query | `GET /api/items?status=open` | `emit('get:/items', { status: 'open' }, ack)` |
+| Answer | `200` and its body | the ack: `{ "statusCode": 200, "headers": {}, "body": … }` |
+
+The channel is the path template (`get:/items/:id`), never the path of one resource (`get:/items/12`): one channel
+per route, whatever the number of ids. The path parameters and the query travel in the message.
+
+With [`@blackcube/aurelia-api`](https://github.com/blackcubeio/aurelia-api) the client writes the call once:
+
+```typescript
+api.url('/items/:id', { id: 12 }).get<Item>()
+```
+
+On its HTTP transport the URL is filled (`GET /api/items/12`). On its Socket.IO transport the template is the channel
+and the parameters go in the message. The application chooses the transports and their order; the code of the call
+does not change.
 
 ## Installation
 
